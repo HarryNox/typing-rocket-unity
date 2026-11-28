@@ -12,8 +12,11 @@ namespace TypingRocket.Core
         public const int MAX_MINUTES = 5;
         public const int MAX_KEYS_PER_MIN = 600;
 
-        // 制限時間 1〜5 分 → unityroom のボード番号 1〜5
-        public static int BoardFor(int minutes) => minutes;
+        // unityroom のスコアボードは 1 ゲーム 2 つまでなので、1分 → ボード1、3分 → ボード2 だけ送る。
+        // 2・4・5分は遊べるがランキング対象外（0 を返す）
+        public static int BoardFor(int minutes) => minutes == 1 ? 1 : minutes == 3 ? 2 : 0;
+
+        public static bool HasBoard(int minutes) => BoardFor(minutes) > 0;
 
         public static bool CanRegister(int correct, int miss, int minutes)
         {

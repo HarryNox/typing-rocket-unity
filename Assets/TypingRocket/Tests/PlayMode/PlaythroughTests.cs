@@ -153,7 +153,51 @@ namespace TypingRocket.Tests
             StringAssert.Contains($"あと {250 - typed} 文字", App.ResultDetail);
             Assert.AreEqual("目標 250 文字以上", App.ResultTarget);
             Assert.AreEqual(0, h.Sender.Sent.Count, "クリアしていない記録は送らない");
-            StringAssert.Contains(Ranking.NOT_CLEARED, App.ResultEntryText);
+            StringAssert.Contains(Ranking.NO_BOARD, App.ResultEntryText); // 5分はランキング対象外
+        }
+
+        [UnityTest]
+        public IEnumerator 制限時間3分のクリアはボード2へ送る()
+        {
+            yield return StartGame(3);
+            int typed = TypeAtLeast(150, 1);
+            h.Key("Enter");
+            Assert.AreEqual("クリア", App.ResultTitle);
+            Assert.AreEqual(1, h.Sender.Sent.Count);
+            Assert.AreEqual(2, h.Sender.Sent[0].board);
+            Assert.AreEqual(RankingScore.ScoreFor(typed, 1), h.Sender.Sent[0].score);
+            StringAssert.Contains("3分ランキングに送信しました", App.ResultEntryText);
+        }
+
+        [UnityTest]
+        public IEnumerator 制限時間2分はクリアしても送らず_対象外の案内を出す()
+        {
+            yield return StartGame(2);
+            TypeAtLeast(100, 0);
+            h.Key("Enter");
+            Assert.AreEqual("クリア", App.ResultTitle);
+            Assert.AreEqual(0, h.Sender.Sent.Count);
+            StringAssert.Contains(Ranking.NO_BOARD, App.ResultEntryText);
+        }
+
+        [Test]
+        public void 送信は1分と3分のクリアだけ_他の時間は対象外の案内()
+        {
+            for (int m = 1; m <= 5; m++)
+            {
+                var r = Ranking.Submit(m, 60 * m, 0, false); // どの時間でもクリアの記録
+                if (m == 1 || m == 3)
+                    Assert.AreEqual(($"{m}分ランキングに送信しました", true), r.Value, $"{m}分");
+                else
+                {
+                    Assert.AreEqual((Ranking.NO_BOARD, false), r.Value, $"{m}分");
+                    Assert.AreEqual((Ranking.NO_BOARD, false), Ranking.Submit(m, 10, 0, false).Value, $"{m}分（未クリアも同じ案内）");
+                }
+            }
+            CollectionAssert.AreEqual(new[] { (1, RankingScore.ScoreFor(60, 0)), (2, RankingScore.ScoreFor(180, 0)) }, h.Sender.Sent);
+            Assert.AreEqual((Ranking.NOT_CLEARED, false), Ranking.Submit(3, 149, 0, false).Value);
+            Assert.IsNull(Ranking.Submit(2, 120, 0, true), "デモ再生は何も出さない");
+            Assert.AreEqual(2, h.Sender.Sent.Count);
         }
 
         [UnityTest]
@@ -166,6 +210,7 @@ namespace TypingRocket.Tests
             h.Key("Enter");
             Assert.AreEqual(Rocket.Judge(typed, miss, 1).Outcome, Outcome.Tilted);
             Assert.AreEqual("宇宙で爆発", App.ResultTitle);
+            StringAssert.Contains(Ranking.NOT_CLEARED, App.ResultEntryText); // 1分（対象）でクリアしていない
             h.Advance(8000);
             App.ClickRetry();
             Assert.AreEqual(Phase.Start, App.Phase);

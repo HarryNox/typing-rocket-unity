@@ -234,9 +234,13 @@ namespace TypingRocket.Tests
         }
 
         [Test]
-        public void ボード番号は制限時間と同じ()
+        public void ボードは1分が1_3分が2_他の時間はなし()
         {
-            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 5 }, new[] { 1, 2, 3, 4, 5 }.Select(RankingScore.BoardFor));
+            // unityroom のスコアボードは 1 ゲーム 2 つまで。0 = 送らない
+            CollectionAssert.AreEqual(new[] { 1, 0, 2, 0, 0 }, new[] { 1, 2, 3, 4, 5 }.Select(RankingScore.BoardFor));
+            CollectionAssert.AreEqual(new[] { true, false, true, false, false }, new[] { 1, 2, 3, 4, 5 }.Select(RankingScore.HasBoard));
+            Assert.IsFalse(RankingScore.HasBoard(0));
+            Assert.IsFalse(RankingScore.HasBoard(6));
         }
 
         // worker/rules.js の compareScores（文字数 → 正タイプ率 → 登録順）と同じ並び

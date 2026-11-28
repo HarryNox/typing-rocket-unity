@@ -1,5 +1,5 @@
 // unityroom のランキングへのスコア送信（unityroom-client-library を使う）
-// 制限時間 1〜5 分 → ボード 1〜5。スコアの決め方は TypingRocket.Core.RankingScore を参照
+// 1分 → ボード1、3分 → ボード2（2・4・5分は送らない）。スコアの決め方は TypingRocket.Core.RankingScore を参照
 using System.Reflection;
 using TypingRocket.Core;
 using unityroom.Api;
@@ -46,11 +46,13 @@ namespace TypingRocket.Game
 
         public const string OFFLINE = "ランキングに接続できません";
         public const string NOT_CLEARED = "打ち上げに成功すると登録できます";
+        public const string NO_BOARD = "ランキングは1分・3分のみです";
 
         // 結果画面の登録欄に出す文。null なら何も出さない（デモ再生）。done = 送信した
         public static (string text, bool done)? Submit(int minutes, int correct, int miss, bool demo)
         {
             if (demo) return null;
+            if (!RankingScore.HasBoard(minutes)) return (NO_BOARD, false); // クリアしてもしなくても登録できない時間
             if (!RankingScore.CanRegister(correct, miss, minutes)) return (NOT_CLEARED, false);
             if (Sender == null || !Sender.Available) return (OFFLINE, false);
             Sender.Send(RankingScore.BoardFor(minutes), RankingScore.ScoreFor(correct, miss));

@@ -67,6 +67,34 @@ namespace TypingRocket.Tests
             }
         }
 
+        // 結果画面の登録欄: 1分（ボード1）・3分（ボード2）は送信、2分はランキング対象外
+        [UnityTest]
+        public IEnumerator 制限時間ごとのクリアの結果画面を撮る()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("-nographics では撮れない");
+            var app = h.App;
+            yield return h.Boot();
+            foreach (int m in new[] { 1, 3, 2 })
+            {
+                app.SelectMinutes(m);
+                h.Key(" ");
+                h.Advance(3000);
+                int typed = 0;
+                while (typed < 50 * m)
+                {
+                    string keys = app.RomajiGuideRest;
+                    h.Type(keys);
+                    typed += keys.Length;
+                }
+                h.Key("Enter");
+                h.Advance(8000);
+                Assert.AreEqual("クリア", app.ResultTitle);
+                yield return h.Shot($"result-clear-{m}min");
+                app.ClickRetry();
+            }
+            CollectionAssert.AreEqual(new[] { 1, 2 }, h.Sender.Sent.ConvertAll(x => x.board));
+        }
+
         // Web 版と同じ状態どうしで比べる（Tools/web-reference.js と同じ乱数・同じ打鍵・同じ時間）
         [UnityTest]
         public IEnumerator 同じ状態のタイトルとプレイ画面を撮る()

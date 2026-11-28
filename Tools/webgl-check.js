@@ -22,6 +22,13 @@ fs.mkdirSync(OUT, { recursive: true });
   // ローカルのサーバー以外へは一切つながない（unityroom の API などにも送らない）
   const origin = new URL(BASE).origin;
   await ctx.route('**/*', r => (r.request().url().startsWith(origin) ? r.continue() : r.abort()));
+  // unityroom のスコア送信（ページと同じオリジンの /gameplay_api/ へ POST）は、ここで受けて記録するだけ（どこにも送らない）
+  const sent = [];
+  await ctx.route('**/gameplay_api/**', r => {
+    const m = new URL(r.request().url()).pathname.match(/^\/gameplay_api\/v1\/scoreboards\/(\d+)\/scores$/);
+    sent.push({ board: m ? Number(m[1]) : null, body: r.request().postData() });
+    return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
   const page = await ctx.newPage();
   const logs = [];
   page.on('console', m => logs.push(`[${m.type()}] ${m.text()}`));
@@ -120,6 +127,11 @@ fs.mkdirSync(OUT, { recursive: true });
   await waitFor(x => x.panel === true, 15000, 'panel');
   await page.waitForTimeout(300);
   await shot('07-result');
+  // 1分のクリアはボード1へ送る（デモ再生では送らない）
+  assert.equal(s.resultTitle, 'クリア');
+  await waitFor(() => sent.length > 0, 10000, 'score sent');
+  assert.deepEqual(sent.map(x => x.board), [1]);
+  console.log(`  score: board ${sent[0].board} ${sent[0].body}`);
 
   for (const demo of ['nolaunch', 'crash80', 'tilt', 'clear']) {
     await page.goto(BASE + `index.html?e2e=1&demo=${demo}`);
@@ -129,6 +141,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await shot(`08-demo-${demo}`);
   }
 
+  assert.equal(sent.length, 1, 'デモ再生ではスコアを送らない');
   const errors = logs.filter(l => /\[(error|pageerror)\]/.test(l));
   fs.writeFileSync(path.join(OUT, 'console.log'), logs.join('\n') + '\n');
   console.log(`console: ${logs.length} lines, ${errors.length} errors`);
