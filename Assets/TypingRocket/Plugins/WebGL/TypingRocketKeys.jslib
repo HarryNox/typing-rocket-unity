@@ -16,5 +16,10 @@ mergeInto(LibraryManager.library, {
       if (!e.ctrlKey && !e.metaKey && !e.altKey && (k.length === 1 || k === 'Enter')) e.preventDefault();
       {{{ makeDynCall('vii', 'cb') }}}(code, flags);
     }, true);
+  },
+
+  // 自動テスト用（URL に ?e2e=1 を付けたときだけ呼ばれる）: ゲームの状態を window.__typingRocket に出す
+  TR_PublishState: function (json) {
+    try { window.__typingRocket = JSON.parse(UTF8ToString(json)); } catch (e) { }
   }
 });

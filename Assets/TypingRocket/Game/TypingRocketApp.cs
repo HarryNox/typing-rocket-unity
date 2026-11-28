@@ -106,6 +106,7 @@ namespace TypingRocket.Game
         {
             // デバッグ用URLパラメータ（WebGL のみ）
             var p = ParseQuery(Application.absoluteURL);
+            e2e = p.ContainsKey("e2e");
             if (p.TryGetValue("demo", out var name) && DEMOS.TryGetValue(name, out var demo))
             {
                 int Num(string key, int def) => p.TryGetValue(key, out var v) && int.TryParse(v, out var n) ? n : def;
@@ -154,7 +155,10 @@ namespace TypingRocket.Game
             KeyInput.Poll();
             KeyInput.Drain(OnKeyDown);
             Pump();
+            if (e2e) E2EState.Publish(this);
         }
+
+        bool e2e;
 
         // タイマーと毎フレームの描画を進める（テストからも呼ぶ）
         public void Pump()
