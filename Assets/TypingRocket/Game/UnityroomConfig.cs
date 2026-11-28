@@ -7,7 +7,7 @@ namespace TypingRocket.Game
     {
         public const string Placeholder = "PASTE_UNITYROOM_HMAC_KEY_HERE";
 
-        public const string HmacKey = Placeholder;
+        public const string HmacKey = "1en0rngq0uY3zZ6A3tqeyym7LDpJY8USxgb12JOANicGA06mV9Dehv6O8SC/mXper+u83N1pF/zDtrbd2ZjYEw==";
 
         public static bool Configured => !string.IsNullOrEmpty(HmacKey) && HmacKey != Placeholder;
     }
