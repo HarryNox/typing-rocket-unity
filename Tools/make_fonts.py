@@ -4,6 +4,7 @@
 # 元のフォント: https://github.com/google/fonts/tree/main/ofl/notosansjp , .../ofl/notosansmono （SIL OFL 1.1）
 # 文字を足した（C# の文言を変えた）ときは作り直し、Unity で Tools > Typing Rocket > Setup Project を実行する
 import glob
+import re
 import os
 import subprocess
 import sys
@@ -15,10 +16,19 @@ OUT = os.path.join(ROOT, 'Assets', 'TypingRocket', 'Fonts')
 
 def main(jp_var, mono_var):
     chars = set(chr(c) for c in range(0x20, 0x7f))
-    for f in glob.glob(os.path.join(ROOT, 'Assets', 'TypingRocket', '**', '*.cs'), recursive=True):
+    # 画面に出る文字 = C# の文字列リテラルの中の文字（コメントは除く）
+    for f in glob.glob(os.path.join(ROOT, 'Assets', 'TypingRocket', 'Core', '**', '*.cs'), recursive=True) + \
+            glob.glob(os.path.join(ROOT, 'Assets', 'TypingRocket', 'Game', '**', '*.cs'), recursive=True):
         with open(f, encoding='utf-8') as fh:
-            chars |= {ch for ch in fh.read() if ord(ch) > 0x7e}
-    chars |= set('—¥％・「」（）、。ー')
+            src = re.sub(r'//[^\n]*', '', fh.read())
+        for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', src):
+            chars |= {ch for ch in m.group(1) if ord(ch) > 0x7e}
+        for m in re.finditer(r"'(.)'", src):
+            if ord(m.group(1)) > 0x7e:
+                chars.add(m.group(1))
+    # Unity のフォントアセット（静的アトラス）に入れる文字の一覧
+    with open(os.path.join(OUT, 'chars.txt'), 'w', encoding='utf-8') as fh:
+        fh.write(''.join(sorted(chars)))
     with tempfile.TemporaryDirectory() as tmp:
         text = os.path.join(tmp, 'chars.txt')
         with open(text, 'w', encoding='utf-8') as fh:

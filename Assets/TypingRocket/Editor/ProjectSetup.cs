@@ -48,28 +48,47 @@ namespace TypingRocket.EditorTools
             }
         }
 
-        static FontAsset MakeFont(string ttf, string assetPath)
+        // 画面に出る文字（Tools/make_fonts.py が C# の文字列から作る）。静的なアトラスに先に全部入れておく
+        // （実行中にグリフを作らないので WebGL でも引っかからず、エディタで遊んでもアセットが書き換わらない）
+        static string Chars() => File.ReadAllText(Root + "/Fonts/chars.txt");
+
+        // 太字で出す文字: 見出し（タイトル・結果）、クリア条件の数字、キーボード図で光らせたキー
+        const string BoldText = "タイピング・ロケットクリア発射失敗墜落宇宙で爆発¥";
+
+        static string Ascii() => new string(Enumerable.Range(0x20, 0x7f - 0x20).Select(c => (char)c).ToArray());
+
+        static FontAsset MakeFont(string ttf, string assetPath, string chars, int samplingSize, int padding, int atlas)
         {
             var font = AssetDatabase.LoadAssetAtPath<Font>(ttf);
             if (font == null) throw new Exception("font not found: " + ttf);
             if (AssetDatabase.LoadAssetAtPath<FontAsset>(assetPath) != null) AssetDatabase.DeleteAsset(assetPath);
-            var fa = FontAsset.CreateFontAsset(font, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, true);
+            var fa = FontAsset.CreateFontAsset(font, samplingSize, padding, GlyphRenderMode.SDFAA, atlas, atlas, AtlasPopulationMode.Dynamic, true);
             fa.name = Path.GetFileNameWithoutExtension(assetPath);
+            if (!fa.TryAddCharacters(chars, out string missing) && !string.IsNullOrEmpty(missing.Trim()))
+                Debug.LogError($"[TypingRocket] {fa.name}: フォントにない文字 {missing}");
+            fa.atlasPopulationMode = AtlasPopulationMode.Static;
             AssetDatabase.CreateAsset(fa, assetPath);
-            // 動的アトラスのテクスチャとマテリアルは同じアセットの中に入れる
-            foreach (var tex in fa.atlasTextures) { tex.name = fa.name + " Atlas"; AssetDatabase.AddObjectToAsset(tex, fa); }
+            // 複数アトラスの配列は末尾に空きがあることがあるので、使っているものだけ入れる
+            var atlases = fa.atlasTextures.Where(t => t != null).ToArray();
+            for (int i = 0; i < atlases.Length; i++)
+            {
+                atlases[i].name = $"{fa.name} Atlas {i}";
+                AssetDatabase.AddObjectToAsset(atlases[i], fa);
+            }
             fa.material.name = fa.name + " Material";
             AssetDatabase.AddObjectToAsset(fa.material, fa);
             EditorUtility.SetDirty(fa);
             AssetDatabase.SaveAssets();
+            Debug.Log($"[TypingRocket] {fa.name}: {fa.characterTable.Count} chars, {atlases.Length} atlas");
             return fa;
         }
 
         static void MakeFonts()
         {
-            var jp = MakeFont(Root + "/Fonts/NotoSansJP-Regular.ttf", Root + "/Resources/Fonts/NotoSansJP-Regular SDF.asset");
-            var jpBold = MakeFont(Root + "/Fonts/NotoSansJP-Bold.ttf", Root + "/Resources/Fonts/NotoSansJP-Bold SDF.asset");
-            var mono = MakeFont(Root + "/Fonts/NotoSansMono-Regular.ttf", Root + "/Resources/Fonts/NotoSansMono-Regular SDF.asset");
+            string chars = Chars();
+            var jp = MakeFont(Root + "/Fonts/NotoSansJP-Regular.ttf", Root + "/Resources/Fonts/NotoSansJP-Regular SDF.asset", chars, 56, 6, 1024);
+            var jpBold = MakeFont(Root + "/Fonts/NotoSansJP-Bold.ttf", Root + "/Resources/Fonts/NotoSansJP-Bold SDF.asset", Ascii() + BoldText, 56, 6, 1024);
+            var mono = MakeFont(Root + "/Fonts/NotoSansMono-Regular.ttf", Root + "/Resources/Fonts/NotoSansMono-Regular SDF.asset", Ascii() + "¥—", 56, 6, 512);
 
             // 太字は Bold のフォントを使う（<b> と font-weight: bold）
             var so = new SerializedObject(jp);
