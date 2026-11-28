@@ -58,7 +58,7 @@ namespace TypingRocket.Game
         VisualElement resultPanel, resultEntry, skyFrame, skyFlash;
         Label rTitle, rDetail, rChars, rTarget, rRate, rMiss, rAlt;
         readonly List<Label> skyLines = new List<Label>();
-        Btn retryBtn;
+        Btn retryBtn, startBtn, finishBtn, quitBtn;
         VisualElement splash;
         Image splashLogo;
 
@@ -93,6 +93,9 @@ namespace TypingRocket.Game
         public bool SplashVisible => splash.style.display == DisplayStyle.Flex;
         public RenderTexture TargetTexture { get => panelSettings.targetTexture; set => panelSettings.targetTexture = value; }
         public float MainScale { get; private set; } = 1;
+        public string FocusedName => focused?.name;
+        public bool FocusVisible => focused != null && focusVisible;
+        public Btn TimeButton(int min) => timeButtons[min];
 
         void Awake()
         {
@@ -170,6 +173,7 @@ namespace TypingRocket.Game
             UpdateStatus(now);
             UpdateFlash(now);
             UpdateResultAnimation(now);
+            UpdateFocusRing();
         }
 
         // ---------- UI の組み立て ----------
@@ -233,7 +237,9 @@ namespace TypingRocket.Game
             BuildStart();
             BuildPlay();
             BuildResult();
+            BuildFocusRing();
             BuildSplash();
+            Btn.PointerFocused = b => SetFocus(b, false);
         }
 
         void BuildStart()
@@ -296,7 +302,7 @@ namespace TypingRocket.Game
             layout.Add(side);
             screenStart.Add(layout);
 
-            var hint = new Btn(new Color(0, 0, 0, 0), C("#e6e3da"), StartCountdown) { name = "start-btn" };
+            var hint = startBtn = new Btn(new Color(0, 0, 0, 0), C("#e6e3da"), StartCountdown) { name = "start-btn" };
             hint.style.marginTop = 36;
             hint.style.height = 79.28f;
             Border(hint, 0, C("#222"), 2);
@@ -346,9 +352,9 @@ namespace TypingRocket.Game
                 b.Add(Kbd(kbd, 13.6f));
                 return b;
             }
-            var finish = ActionBtn("集計する", "Enter", "#222", FinishGame);
+            var finish = finishBtn = ActionBtn("集計する", "Enter", "#222", FinishGame);
             finish.name = "finish-btn";
-            var quit = ActionBtn("タイトルへ戻る", "Esc", "#444", QuitGame);
+            var quit = quitBtn = ActionBtn("タイトルへ戻る", "Esc", "#444", QuitGame);
             quit.name = "quit-btn";
             quit.style.marginTop = 8;
             playActions.Add(finish);
@@ -522,6 +528,9 @@ namespace TypingRocket.Game
             splashLogo.style.opacity = 0;
             splash.Add(splashLogo);
             splash.RegisterCallback<PointerDownEvent>(_ => FinishSplash());
+            // .splash { cursor: pointer }
+            splash.RegisterCallback<PointerEnterEvent>(_ => { if (splashActive) PointerCursor.Set(true); });
+            splash.RegisterCallback<PointerLeaveEvent>(_ => PointerCursor.Set(false));
             splash.style.display = DisplayStyle.None;
             stage.Add(splash);
         }
@@ -563,10 +572,77 @@ namespace TypingRocket.Game
             Padding(main, play ? 16 : 32, 16, play ? 16 : 32, 16);
             header.style.marginBottom = play ? 20 : 28;
             if (screen == screenStart) StartTitleScene(); else StopTitleScene();
+            // 見えなくなったボタンの hover とフォーカスを外す（ブラウザでは隠れた要素からフォーカスが外れる）
+            foreach (var b in AllButtons()) b.ClearHover();
+            if (focused != null && !FocusOrder().Contains(focused)) SetFocus(null, false);
             if (screen != screenPlay) StopStatus(); // 集計・タイトルへ戻ると必ず止める
         }
 
         void SetPhase(Phase p) => Phase = p;
+
+        // ---------- キーボードのフォーカス（ブラウザの button と同じ） ----------
+        Btn focused;
+        bool focusVisible;
+        VisualElement focusRing, focusRingInner;
+
+        IEnumerable<Btn> AllButtons() => timeButtons.Values.Concat(new[] { startBtn, finishBtn, quitBtn, retryBtn });
+
+        // 今の画面で Tab で回るボタン（DOM の順）。結果の表は演出が終わるまで visibility: hidden なので入らない
+        List<Btn> FocusOrder()
+        {
+            if (screenStart.style.display == DisplayStyle.Flex) return timeButtons.OrderBy(kv => kv.Key).Select(kv => kv.Value).Append(startBtn).ToList();
+            if (screenPlay.style.display == DisplayStyle.Flex) return new List<Btn> { finishBtn, quitBtn };
+            if (screenResult.style.display == DisplayStyle.Flex && ResultPanelVisible) return new List<Btn> { retryBtn };
+            return new List<Btn>();
+        }
+
+        void MoveFocus(int dir)
+        {
+            var order = FocusOrder();
+            if (order.Count == 0) return;
+            int i = focused != null ? order.IndexOf(focused) : -1;
+            // ページの外（ブラウザの UI）へは出さず、最後の次は最初へ戻す
+            i = i < 0 ? (dir > 0 ? 0 : order.Count - 1) : ((i + dir) % order.Count + order.Count) % order.Count;
+            SetFocus(order[i], true);
+        }
+
+        // visible: キーボードで移したとき（:focus-visible）だけ枠を出す。マウスで押したときは出さない
+        void SetFocus(Btn b, bool visible)
+        {
+            focused = b;
+            focusVisible = b != null && visible;
+            UpdateFocusRing();
+        }
+
+        // Chrome の既定のフォーカスの枠: ボタンの外形に重ねて 2px の #005fcc、その外側に 1px の白。ほかの要素より手前に描く
+        void BuildFocusRing()
+        {
+            focusRing = Div("focus-ring");
+            focusRing.style.position = Position.Absolute;
+            Border(focusRing, 1, Color.white, 4);
+            focusRingInner = Div();
+            focusRingInner.style.flexGrow = 1;
+            Border(focusRingInner, 2, C("#005fcc"), 3);
+            focusRing.Add(focusRingInner);
+            focusRing.style.display = DisplayStyle.None;
+            stage.Add(focusRing);
+        }
+
+        void UpdateFocusRing()
+        {
+            if (focusRing == null) return;
+            if (focused == null || !focusVisible || float.IsNaN(focused.worldBound.width) || focused.worldBound.width <= 0)
+            {
+                focusRing.style.display = DisplayStyle.None;
+                return;
+            }
+            var r = stage.WorldToLocal(focused.worldBound);
+            focusRing.style.display = DisplayStyle.Flex;
+            focusRing.style.left = r.xMin - 1;
+            focusRing.style.top = r.yMin - 1;
+            focusRing.style.width = r.width + 2;
+            focusRing.style.height = r.height + 2;
+        }
 
         // ---------- 開始画面 ----------
         public void SelectMinutes(int min)
@@ -752,6 +828,7 @@ namespace TypingRocket.Game
         {
             splashActive = false;
             splash.style.display = DisplayStyle.None;
+            PointerCursor.Set(false);
         }
 
         // ---------- プレイ画面 ----------
@@ -804,6 +881,7 @@ namespace TypingRocket.Game
             imeWarn.style.display = DisplayStyle.None;
             SetPhase(Phase.Countdown);
             Show(screenPlay);
+            SetFocus(null, false); // 隠れたボタンがキーで押されないように（app.js の blur）
             StartStatus();
             NextSentence();
             RenderHud();
@@ -875,6 +953,18 @@ namespace TypingRocket.Game
                 FinishSplash();
                 return;
             }
+            if (e.Key == "Tab")
+            {
+                // ブラウザの Tab と同じく、画面のボタンを順にフォーカスする（Shift+Tab で逆順）
+                if (!e.Ctrl && !e.Meta && !e.Alt) MoveFocus(e.Shift ? -1 : 1);
+                return;
+            }
+            if (e.Key == " " && Phase == Phase.Result)
+            {
+                // 結果画面ではスペースは止めないので、フォーカスのあるボタン（もう一度）が押される
+                if (!e.Repeat && focused != null && FocusOrder().Contains(focused)) focused.OnClick?.Invoke();
+                return;
+            }
             if (e.Key == " " && Phase != Phase.Result)
             {
                 // プレイ中のスペースは課題文に含まれないので無視
@@ -891,6 +981,12 @@ namespace TypingRocket.Game
             {
                 // カウント中は何もしない
                 if (!e.Repeat) FinishGame();
+                return;
+            }
+            if (e.Key == "Enter" && (Phase == Phase.Start || Phase == Phase.Result))
+            {
+                // タイトル・結果では Enter を止めないので、フォーカスのあるボタンが押される
+                if (focused != null && FocusOrder().Contains(focused)) focused.OnClick?.Invoke();
                 return;
             }
             if (Phase != Phase.Play) return;

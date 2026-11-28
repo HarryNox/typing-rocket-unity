@@ -48,6 +48,26 @@ fs.mkdirSync(OUT, { recursive: true });
   await page.waitForTimeout(500);
   await shot('02-title');
 
+  // ボタンの上ではカーソルが指の形（button { cursor: pointer }）、外れると戻る
+  const box = await canvas.boundingBox();
+  const cursor = () => page.evaluate(() => document.querySelector('canvas').style.cursor);
+  await page.mouse.move(box.x + 247, box.y + 249);
+  await page.waitForTimeout(300);
+  assert.equal(await cursor(), 'pointer');
+  await shot('02a-title-hover');
+  await page.mouse.move(box.x + 480, box.y + 590);
+  await page.waitForTimeout(300);
+  assert.equal(await cursor(), '');
+  console.log('  cursor: ボタンの上で pointer、外で既定');
+  // Tab でボタンにフォーカス（枠が出る）、Enter で押せる
+  await page.keyboard.press('Tab');
+  await waitFor(x => x.focus === 'time-1', 5000, 'tab focus');
+  await page.waitForTimeout(300);
+  await shot('02b-title-focus');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await waitFor(x => x.minutes === 2, 5000, 'enter on focused 2min');
+  console.log('  Tab → 1分にフォーカス、Tab + Enter → 2分を選択');
   // 1分を選んで開始（日本語配列でも英語配列でも e.key の文字で判定するので、文字キーを押すだけ）
   await canvas.click({ position: { x: 247, y: 249 } }); // 1分のボタン
   let s = await waitFor(s => s.minutes === 1, 5000, 'select 1min');

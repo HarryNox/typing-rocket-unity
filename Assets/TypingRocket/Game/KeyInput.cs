@@ -29,7 +29,7 @@ namespace TypingRocket.Game
         // code: 1文字のキーはその文字コード。負の値は名前付きのキー（jslib と同じ表）
         static readonly Dictionary<int, string> NAMED = new Dictionary<int, string>
         {
-            [-1] = "Escape", [-2] = "Enter", [-3] = "Process", [-4] = "Shift", [-5] = "Control", [-6] = "Alt", [-7] = "Meta", [-100] = "Unidentified"
+            [-1] = "Escape", [-2] = "Enter", [-3] = "Process", [-4] = "Shift", [-5] = "Control", [-6] = "Alt", [-7] = "Meta", [-8] = "Tab", [-100] = "Unidentified"
         };
 
         [MonoPInvokeCallback(typeof(KeyCallback))]
@@ -43,7 +43,8 @@ namespace TypingRocket.Game
                 Ctrl = (flags & 2) != 0,
                 Meta = (flags & 4) != 0,
                 Alt = (flags & 8) != 0,
-                IsComposing = (flags & 16) != 0
+                IsComposing = (flags & 16) != 0,
+                Shift = (flags & 32) != 0
             });
         }
 
@@ -66,21 +67,22 @@ namespace TypingRocket.Game
             var kb = Keyboard.current;
             if (kb == null) return;
             Install();
-            bool ctrl = kb.ctrlKey.isPressed, meta = kb.leftMetaKey.isPressed || kb.rightMetaKey.isPressed, alt = kb.altKey.isPressed;
+            bool shift = kb.shiftKey.isPressed, ctrl = kb.ctrlKey.isPressed, meta = kb.leftMetaKey.isPressed || kb.rightMetaKey.isPressed, alt = kb.altKey.isPressed;
             void Named(UnityEngine.InputSystem.Controls.KeyControl k, string name)
             {
-                if (k.wasPressedThisFrame) queue.Enqueue(new KeyEvent { Key = name, Ctrl = ctrl, Meta = meta, Alt = alt });
+                if (k.wasPressedThisFrame) queue.Enqueue(new KeyEvent { Key = name, Ctrl = ctrl, Meta = meta, Alt = alt, Shift = shift });
             }
             Named(kb.escapeKey, "Escape");
             Named(kb.enterKey, "Enter");
             Named(kb.numpadEnterKey, "Enter");
             Named(kb.spaceKey, " ");
+            Named(kb.tabKey, "Tab");
             Named(kb.leftShiftKey, "Shift");
             Named(kb.rightShiftKey, "Shift");
             foreach (char c in pendingText)
             {
                 if (c < ' ' || c == ' ' || c == '\u007f') continue; // 制御文字とスペースは上で扱う
-                queue.Enqueue(new KeyEvent { Key = c.ToString(), Ctrl = ctrl, Meta = meta, Alt = alt });
+                queue.Enqueue(new KeyEvent { Key = c.ToString(), Ctrl = ctrl, Meta = meta, Alt = alt, Shift = shift });
             }
             pendingText.Clear();
         }

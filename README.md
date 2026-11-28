@@ -67,6 +67,7 @@ Web 版の README と同じです。要点だけ:
 - タイトルで制限時間（1〜5分）を選び、スペースキー（または「スペース キーで開始」をクリック）。3, 2, 1 のあとに開始。カウント中の打鍵は数えない
 - ひらがなをローマ字で打つ。`shi/si/ci`、`chi/ti`、`tsu/tu`、`fu/hu`、`ji/zi`、`sha/sya`、`cha/tya/cya`、`ん = nn / n' / xn /（子音の前なら）n`、`っ = 子音の重ね / xtu / ltu / xtsu / ltsu / tch` などの表記ゆれに対応。大文字（Shift・CapsLock）も受け付ける
 - プレイ中は Enter か「集計する」で集計、Esc か「タイトルへ戻る」でやめる（記録は残らない）
+- ボタンはマウスを乗せると色が変わり、カーソルが指の形になる。Tab / Shift+Tab でボタンにフォーカスを移し（青い枠）、タイトル・結果では Enter（結果ではスペースも）で押せる（ブラウザの button と同じ。最後のボタンの次は最初に戻る）
 - 文字数 = 正しく打てたキー数、正タイプ率 = 正打鍵 ÷ (正打鍵 + ミス)、クリア = 文字数 ≥ 50 × 分 かつ 正タイプ率 ≥ 95%
 - 結果のロケット: 文字数不足 → 発射失敗、80% 未満 → 墜落、80〜95% → 宇宙で爆発、95% 以上 → クリア
 
@@ -128,7 +129,8 @@ NODE_PATH=/path/to/node_modules PLAYWRIGHT_CHROMIUM=/path/to/chrome node Tools/w
 - `Assets/TypingRocket/Fonts/` — フォント（ゲームで使う文字だけに絞ったもの）と OFL ライセンス
 - `Tools/make_fonts.py` — フォントを絞り直す（文言を変えたら実行し、Tools > Typing Rocket > Setup Project）
 - `Tools/webgl-check.js` — WebGL ビルドのヘッドレスブラウザ確認
-- `Screenshots/` — 確認時のスクリーンショット（`unity/` = PlayMode テスト、`webgl/` = ブラウザ、`compare/` = Web 版と並べたもの）
+- `Tools/web-reference.js` — Web 版（のコピー）を同じ乱数・同じ打鍵で開き、比較用のスクリーンショットを撮る
+- `Screenshots/` — 確認時のスクリーンショット（`unity/` = PlayMode テスト、`webgl/` = ブラウザ、`web/` = Web 版の同じ状態、`compare/` = 左 Web 版・右 Unity 版。`same-*` は同じ文・同じ打鍵・同じ時刻どうし）
 
 ## ライセンス
 

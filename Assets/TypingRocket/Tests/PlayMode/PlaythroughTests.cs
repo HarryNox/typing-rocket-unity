@@ -336,5 +336,66 @@ namespace TypingRocket.Tests
             Assert.AreEqual("", App.ResultEntryText);
             Assert.AreEqual(0, h.Sender.Sent.Count);
         }
+
+        [UnityTest]
+        public IEnumerator Tabでボタンを順にフォーカスし_Enterで押せる()
+        {
+            yield return h.Boot();
+            Assert.IsNull(App.FocusedName);
+            h.Key("Tab");
+            Assert.AreEqual("time-1", App.FocusedName);
+            Assert.IsTrue(App.FocusVisible);
+            h.Key("Tab"); h.Key("Tab");
+            Assert.AreEqual("time-3", App.FocusedName);
+            App.SelectMinutes(5);
+            h.Key("Enter"); // Web 版と同じく、フォーカスのあるボタンが押される
+            Assert.AreEqual(3, App.Minutes);
+            h.Key("Tab"); h.Key("Tab"); h.Key("Tab");
+            Assert.AreEqual("start-btn", App.FocusedName);
+            h.Key("Tab");
+            Assert.AreEqual("time-1", App.FocusedName, "最後の次は最初へ戻る");
+            App.OnKeyDown(new KeyEvent { Key = "Tab", Shift = true });
+            Assert.AreEqual("start-btn", App.FocusedName, "Shift+Tab で逆順");
+            h.Key("Enter");
+            Assert.AreEqual(Phase.Countdown, App.Phase);
+            Assert.IsNull(App.FocusedName, "開始するとフォーカスは外れる（app.js の blur）");
+        }
+
+        [UnityTest]
+        public IEnumerator プレイ中のEnterはフォーカスに関係なく集計_結果のもう一度はTabとスペースで押せる()
+        {
+            yield return StartGame(1);
+            h.Key("Tab");
+            Assert.AreEqual("finish-btn", App.FocusedName);
+            h.Key("Tab");
+            Assert.AreEqual("quit-btn", App.FocusedName);
+            h.Key("Enter"); // プレイ中の Enter は止めて集計（タイトルへ戻るボタンは押されない）
+            Assert.AreEqual(Phase.Result, App.Phase);
+            Assert.IsNull(App.FocusedName, "隠れたボタンからはフォーカスが外れる");
+            h.Key("Tab");
+            Assert.IsNull(App.FocusedName, "演出中は表が隠れているのでフォーカスできない");
+            h.Advance(7000);
+            h.Key("Tab");
+            Assert.AreEqual("retry-btn", App.FocusedName);
+            h.Key(" ");
+            Assert.AreEqual(Phase.Start, App.Phase);
+        }
+
+        [UnityTest]
+        public IEnumerator hoverで色とカーソルが変わり_画面が変わると戻る()
+        {
+            yield return h.Boot();
+            var b = App.TimeButton(1);
+            var normal = b.resolvedStyle.backgroundColor;
+            b.SetHover(true);
+            yield return null;
+            Assert.AreNotEqual(normal, b.resolvedStyle.backgroundColor);
+            Assert.IsTrue(PointerCursor.IsPointer);
+            h.Key(" ");
+            Assert.IsFalse(PointerCursor.IsPointer);
+            App.QuitGame();
+            yield return null;
+            Assert.AreEqual(normal, b.resolvedStyle.backgroundColor);
+        }
     }
 }

@@ -11,7 +11,7 @@ namespace TypingRocket.Game
         [System.Serializable]
         sealed class State
         {
-            public string phase, guide, text, hudTime, hudChars, hudRate, resultTitle, resultChars, resultRate, resultMiss, resultAlt, entry;
+            public string phase, focus, guide, text, hudTime, hudChars, hudRate, resultTitle, resultChars, resultRate, resultMiss, resultAlt, entry;
             public int minutes, sentenceNo, correct, miss;
             public bool panel, imeWarn;
         }
@@ -29,6 +29,7 @@ namespace TypingRocket.Game
             var s = new State
             {
                 phase = app.Phase.ToString(),
+                focus = app.FocusVisible ? app.FocusedName : "",
                 minutes = app.Minutes,
                 guide = app.RomajiGuideRest,
                 text = app.CurrentSentence?.Text ?? "",

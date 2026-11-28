@@ -127,6 +127,9 @@ namespace TypingRocket.Game
             public Action OnClick;
             bool hovering;
 
+            // マウスで押したボタンにはフォーカスが移る（Chrome と同じ。フォーカスの枠は出ない）
+            public static Action<Btn> PointerFocused;
+
             public Btn(Color normal, Color hover, Action onClick)
             {
                 Normal = normal;
@@ -138,10 +141,25 @@ namespace TypingRocket.Game
                 style.flexDirection = FlexDirection.Row;
                 style.alignItems = Align.Center;
                 style.justifyContent = Justify.Center;
-                RegisterCallback<PointerEnterEvent>(_ => { hovering = true; Apply(); });
-                RegisterCallback<PointerLeaveEvent>(_ => { hovering = false; Apply(); });
+                RegisterCallback<PointerEnterEvent>(_ => SetHover(true));
+                RegisterCallback<PointerLeaveEvent>(_ => SetHover(false));
+                RegisterCallback<PointerDownEvent>(_ => PointerFocused?.Invoke(this), TrickleDown.TrickleDown);
                 this.AddManipulator(new Clickable(() => OnClick?.Invoke()));
                 Apply();
+            }
+
+            // button:hover の色と cursor: pointer
+            public void SetHover(bool on)
+            {
+                hovering = on;
+                Apply();
+                PointerCursor.Set(on);
+            }
+
+            // 画面を切り替えて見えなくなったときに hover を外す
+            public void ClearHover()
+            {
+                if (hovering) SetHover(false);
             }
 
             public void SetColors(Color normal, Color hover)

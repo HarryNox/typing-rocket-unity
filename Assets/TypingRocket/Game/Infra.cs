@@ -54,8 +54,29 @@ namespace TypingRocket.Game
     public struct KeyEvent
     {
         public string Key;        // e.key（"a", "A", " ", "Escape", "Enter", "Process" など）
-        public bool Repeat, Ctrl, Meta, Alt, IsComposing;
+        public bool Repeat, Ctrl, Meta, Alt, Shift, IsComposing;
 
         public static KeyEvent Of(string key) => new KeyEvent { Key = key };
+    }
+}
+
+namespace TypingRocket.Game
+{
+    // マウスカーソル（WebGL では canvas の CSS cursor を切り替える）
+    public static class PointerCursor
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern void TR_SetPointerCursor(int on);
+#else
+        static void TR_SetPointerCursor(int on) { }
+#endif
+        public static bool IsPointer { get; private set; }
+
+        public static void Set(bool pointer)
+        {
+            if (IsPointer == pointer) return;
+            IsPointer = pointer;
+            TR_SetPointerCursor(pointer ? 1 : 0);
+        }
     }
 }

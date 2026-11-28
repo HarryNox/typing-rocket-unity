@@ -2,6 +2,7 @@
 using System.Collections;
 using NUnit.Framework;
 using TypingRocket.Game;
+using TypingRocket.Game.Render;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -64,6 +65,37 @@ namespace TypingRocket.Tests
                 yield return h.Shot($"demo-{demo}-final");
                 app.ClickRetry();
             }
+        }
+
+        // Web 版と同じ状態どうしで比べる（Tools/web-reference.js と同じ乱数・同じ打鍵・同じ時間）
+        [UnityTest]
+        public IEnumerator 同じ状態のタイトルとプレイ画面を撮る()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("-nographics では撮れない");
+            var app = h.App;
+            app.Random = RocketArt.Rng(12345); // Web 側は Math.random を同じ mulberry32(12345) に置き換える
+            yield return h.Boot();
+            // hover（button:hover の色）
+            app.TimeButton(1).SetHover(true);
+            yield return h.Shot("same-title-hover");
+            app.TimeButton(1).SetHover(false);
+            // Tab でフォーカス（:focus-visible の枠）
+            h.Key("Tab");
+            Assert.AreEqual("time-1", app.FocusedName);
+            Assert.IsTrue(app.FocusVisible);
+            yield return h.Shot("same-title-focus");
+            // 1分を選んで開始。5文字打ってから1回ミス
+            app.SelectMinutes(1);
+            h.Key(" ");
+            Assert.IsFalse(app.FocusVisible, "開始でフォーカスは外れる");
+            h.Advance(3000);
+            string g = app.RomajiGuideRest;
+            h.Type(g.Substring(0, 5));
+            h.Key("v");
+            h.Advance(50);
+            yield return h.Shot("same-play-miss");     // ミス直後（.flash の 50ms 時点、押したキーが赤い）
+            h.Advance(250);
+            yield return h.Shot("same-play-normal");   // フラッシュとキーの赤が消えた後
         }
     }
 }
