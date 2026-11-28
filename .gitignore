@@ -24,3 +24,5 @@
 *.log
 crashlytics-buildid.txt
 # WebGL ビルドは Build/ に出す（コミットしない）
+
+# テストの出力（スクリーンショットは Screenshots/ に残す）

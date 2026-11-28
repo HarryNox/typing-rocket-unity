@@ -492,7 +492,7 @@ namespace TypingRocket.Game
             retryBtn.style.alignSelf = Align.FlexStart;
             Border(retryBtn, 1, C("#222"), 2);
             Padding(retryBtn, 12, 48, 12, 48);
-            retryBtn.style.marginTop = 28;
+            retryBtn.style.marginTop = 20; // .r-entry + button.primary（登録欄が空でも要素はあるので常に 20px）
             retryBtn.Add(Line("もう一度", 18.4f, 29.44f, "#f3f1ea"));
             resultPanel.Add(retryBtn);
             screenResult.Add(resultPanel);
@@ -528,23 +528,26 @@ namespace TypingRocket.Game
             return t;
         }
 
-        // 中身の高さで縦の位置を決める（CSS: body の縦中央寄せ）。600px を超えるときは全体を縮める
+        // 中身の高さで縦の位置を決める（CSS: body の縦中央寄せ。収まらなければ上から並べる）。
+        // 下の余白を除いても 600px に収まらない画面（プレイ画面）は、余白ごと全体を縮めて収める
         void FitMain()
         {
             float h = main.layout.height;
             if (float.IsNaN(h) || h <= 0) return;
-            if (h <= STAGE_H)
+            float padBottom = main.resolvedStyle.paddingBottom;
+            float scale = 1, top;
+            if (h <= STAGE_H) top = (STAGE_H - h) / 2;
+            else if (h - padBottom <= STAGE_H) top = 0;
+            else { scale = STAGE_H / h; top = 0; }
+            if (Mathf.Abs(scale - MainScale) > 1e-4f)
             {
-                MainScale = 1;
-                main.style.scale = new Scale(Vector2.one);
-                main.style.top = (STAGE_H - h) / 2;
+                MainScale = scale;
+                main.style.scale = new Scale(new Vector2(scale, scale));
             }
-            else
-            {
-                MainScale = STAGE_H / h;
-                main.style.scale = new Scale(new Vector2(MainScale, MainScale));
-                main.style.top = 0;
-            }
+            // 端数の位置は画素への丸めで高さが 1px 変わり、それでまた位置が変わる…と繰り返すので、1px 以下の差は動かさない
+            top = Mathf.Round(top);
+            bool unset = main.style.top.keyword != StyleKeyword.Undefined;
+            if (unset || Mathf.Abs(main.style.top.value.value - top) > 1 || (top == 0 && main.style.top.value.value != 0)) main.style.top = top;
         }
 
         // ---------- 画面の切り替え（app.js の show） ----------
@@ -947,8 +950,11 @@ namespace TypingRocket.Game
             if (!statusRunning) return;
             statusTrack = PlayStatusLogic.Smooth(statusTrack, PlayStatusLogic.Classify(stats), GameClock.NowMs);
             // 数字が伸びて HUD と重なりそうなら出さない（タイピングの邪魔をしない）
-            float hudRight = hud.worldBound.xMax, statusLeft = statusImage.worldBound.xMin;
-            bool clear = float.IsNaN(hudRight) || hudRight + 8 * MainScale <= statusLeft;
+            // まだ一度もレイアウトされていない（大きさ 0）ときは判定しない
+            var hb = hud.worldBound;
+            var sb = statusImage.worldBound;
+            bool laidOut = !float.IsNaN(hb.xMax) && !float.IsNaN(sb.xMin) && hb.width > 0 && sb.width > 0;
+            bool clear = !laidOut || hb.xMax + 8 * MainScale <= sb.xMin;
             statusImage.style.visibility = clear ? Visibility.Visible : Visibility.Hidden;
         }
 
@@ -1001,7 +1007,6 @@ namespace TypingRocket.Game
             resultEntry.Clear();
             var r = Ranking.Submit(minutes, correct, miss, demo);
             resultEntry.style.display = r.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
-            retryBtn.style.marginTop = r.HasValue ? 20 : 28;
             if (!r.HasValue) return;
             var (text, done) = r.Value;
             var l = done ? Para(text, 17.6f, 28.16f, "#222") : Para(text, 16, 25.6f, "#666");
