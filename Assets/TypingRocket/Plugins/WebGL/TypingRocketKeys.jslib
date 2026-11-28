@@ -1,0 +1,20 @@
+// ブラウザの keydown をそのまま C# へ渡す（Web 版の document.addEventListener('keydown') と同じ情報）
+// e.key は OS のキー配列で決まった文字なので、日本語配列でも英語配列でも打った文字がそのまま届く
+mergeInto(LibraryManager.library, {
+  TR_InstallKeyListener: function (cb) {
+    if (window.__typingRocketKeys) return;
+    window.__typingRocketKeys = true;
+    var NAMED = { Escape: -1, Enter: -2, Process: -3, Shift: -4, Control: -5, Alt: -6, Meta: -7 };
+    window.addEventListener('keydown', function (e) {
+      var k = e.key || '';
+      var code;
+      if (Object.prototype.hasOwnProperty.call(NAMED, k)) code = NAMED[k];
+      else if (k.length === 1) code = k.charCodeAt(0);
+      else code = -100;
+      var flags = (e.repeat ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.altKey ? 8 : 0) | (e.isComposing ? 16 : 0);
+      // スクロールや、ページ側のショートカットに取られないようにする（Web 版と同じく修飾キー付きは止めない）
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && (k.length === 1 || k === 'Enter')) e.preventDefault();
+      {{{ makeDynCall('vii', 'cb') }}}(code, flags);
+    }, true);
+  }
+});
